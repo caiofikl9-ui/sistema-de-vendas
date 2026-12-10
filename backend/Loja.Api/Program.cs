@@ -16,6 +16,12 @@ if (string.IsNullOrWhiteSpace(connectionString))
         "(appsettings.Development.json ou a variável de ambiente ConnectionStrings__Default).");
 }
 
+builder.WebHost.ConfigureKestrel(kestrel =>
+{
+    // Nenhuma requisição desta API passa de alguns KB. O padrão do Kestrel é 30 MB.
+    kestrel.Limits.MaxRequestBodySize = 1024 * 1024;
+});
+
 builder.Services
     .AddControllers(opcoes =>
     {

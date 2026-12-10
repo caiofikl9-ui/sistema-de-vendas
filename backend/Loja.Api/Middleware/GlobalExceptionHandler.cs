@@ -33,6 +33,14 @@ public sealed class GlobalExceptionHandler(
                 "Operação concorrente",
                 "Outra operação alterou os mesmos dados ao mesmo tempo. Tente de novo."),
 
+            // Corpo grande demais, cabeçalho malformado e afins: o Kestrel já sabe o status certo.
+            BadHttpRequestException ruim => (
+                ruim.StatusCode,
+                ruim.StatusCode == StatusCodes.Status413PayloadTooLarge ? "Requisição grande demais" : "Requisição inválida",
+                ruim.StatusCode == StatusCodes.Status413PayloadTooLarge
+                    ? "O corpo da requisição passou do limite de 1 MB."
+                    : "A requisição não pôde ser lida."),
+
             _ => (
                 StatusCodes.Status500InternalServerError,
                 "Erro interno",
