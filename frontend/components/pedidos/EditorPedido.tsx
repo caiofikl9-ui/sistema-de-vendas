@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { estiloDeBotao } from "@/components/ui/Button";
 import { Carregando, ErroDeCarga } from "@/components/ui/Feedback";
 import { PageHeader, estiloLink } from "@/components/ui/Layout";
@@ -25,6 +25,8 @@ export function EditorPedido({ codPedido }: { codPedido: number }) {
   const [itemParaRemover, setItemParaRemover] = useState<ItemPedido | null>(null);
   const [removendo, setRemovendo] = useState(false);
   const [erroPorProduto, setErroPorProduto] = useState<Record<number, string>>({});
+  // O rascunho de cada item que já foi enviado e ainda espera resposta.
+  const enviosEmAndamento = useRef<Record<number, Rascunho>>({});
 
   // Total sempre visível e atualizado a cada tecla: usa o rascunho quando existe
   // e o valor salvo quando não. Depois de salvar, bate com o ValorTotal do servidor.
@@ -44,7 +46,7 @@ export function EditorPedido({ codPedido }: { codPedido: number }) {
       const atual = atuais[codProduto];
 
       // Se o usuário continuou digitando depois do envio, o rascunho novo fica.
-      if (!atual || (enviado && (atual.quantidade !== enviado.quantidade || atual.precoUnitario !== enviado.precoUnitario))) {
+      if (!atual || (enviado && !mesmoRascunho(atual, enviado))) {
         return atuais;
       }
 
@@ -87,7 +89,18 @@ export function EditorPedido({ codPedido }: { codPedido: number }) {
       return;
     }
 
+    // Enter e depois sair da linha, antes da resposta, pediriam o mesmo envio duas vezes.
+    const emAndamento = enviosEmAndamento.current[item.codProduto];
+    if (emAndamento && mesmoRascunho(emAndamento, rascunho)) {
+      return;
+    }
+
+    enviosEmAndamento.current[item.codProduto] = rascunho;
     const resultado = await atualizarItem(item.codProduto, quantidade, rascunho.precoUnitario);
+
+    if (enviosEmAndamento.current[item.codProduto] === rascunho) {
+      delete enviosEmAndamento.current[item.codProduto];
+    }
 
     if (resultado.ok) {
       toast.sucesso(`${item.nomeProduto} atualizado. Total: ${formatarMoeda(resultado.pedido.valorTotal)}.`);
@@ -212,6 +225,10 @@ export function EditorPedido({ codPedido }: { codPedido: number }) {
       />
     </>
   );
+}
+
+function mesmoRascunho(a: Rascunho, b: Rascunho): boolean {
+  return a.quantidade === b.quantidade && a.precoUnitario === b.precoUnitario;
 }
 
 /** Cópia do objeto sem uma das chaves. */
