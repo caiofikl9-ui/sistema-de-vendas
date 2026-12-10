@@ -6,6 +6,8 @@ services:
     environment:
       ACCEPT_EULA: "Y"
       MSSQL_PID: Developer
+      # O contêiner roda em UTC. Sem isto, SYSDATETIME() grava a hora 3 horas à frente de Brasília.
+      TZ: America/Sao_Paulo
       MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?Defina MSSQL_SA_PASSWORD no arquivo .env}
     ports:
       # Só a própria máquina acessa. A porta 14333 evita conflito com um SQL Server local (1433).
