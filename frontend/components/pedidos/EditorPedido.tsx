@@ -156,6 +156,8 @@ export function EditorPedido({ codPedido }: { codPedido: number }) {
 
   const quantidadeDeItens = pedido.itens.length;
 
+  const quantidadeNoPedido = Object.fromEntries(pedido.itens.map((item) => [item.codProduto, item.quantidade]));
+
   return (
     <>
       <PageHeader
@@ -172,6 +174,7 @@ export function EditorPedido({ codPedido }: { codPedido: number }) {
       <div className="grid items-start gap-6 pb-28 lg:grid-cols-2">
         <ProdutosDisponiveis
           produtos={produtos}
+          quantidadeNoPedido={quantidadeNoPedido}
           erroPorProduto={erroPorProduto}
           aoAdicionar={aoAdicionar}
         />

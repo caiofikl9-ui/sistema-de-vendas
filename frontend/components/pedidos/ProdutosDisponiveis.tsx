@@ -11,13 +11,15 @@ import { formatarInteiro, formatarMoeda } from "@/lib/format/moeda";
 
 type Props = {
   produtos: Produto[];
+  /** Quantidade de cada produto que já está no pedido. */
+  quantidadeNoPedido: Record<number, number>;
   /** Última recusa da API para cada produto (ex.: estoque insuficiente). */
   erroPorProduto: Record<number, string>;
   /** Devolve true se o produto entrou no pedido. */
   aoAdicionar: (produto: Produto, quantidade: number) => Promise<boolean>;
 };
 
-export function ProdutosDisponiveis({ produtos, erroPorProduto, aoAdicionar }: Props) {
+export function ProdutosDisponiveis({ produtos, quantidadeNoPedido, erroPorProduto, aoAdicionar }: Props) {
   return (
     <Card titulo="Produtos" resumo={produtos.length === 1 ? "1 cadastrado" : `${produtos.length} cadastrados`}>
       {produtos.length === 0 ? (
@@ -37,6 +39,7 @@ export function ProdutosDisponiveis({ produtos, erroPorProduto, aoAdicionar }: P
             <LinhaDeProduto
               key={produto.codProduto}
               produto={produto}
+              noPedido={quantidadeNoPedido[produto.codProduto] ?? 0}
               erro={erroPorProduto[produto.codProduto]}
               aoAdicionar={aoAdicionar}
             />
@@ -49,11 +52,13 @@ export function ProdutosDisponiveis({ produtos, erroPorProduto, aoAdicionar }: P
 
 type PropsLinha = {
   produto: Produto;
+  /** Quantas unidades já estão no pedido (0 se nenhuma). */
+  noPedido: number;
   erro?: string;
   aoAdicionar: Props["aoAdicionar"];
 };
 
-function LinhaDeProduto({ produto, erro, aoAdicionar }: PropsLinha) {
+function LinhaDeProduto({ produto, noPedido, erro, aoAdicionar }: PropsLinha) {
   const [quantidade, setQuantidade] = useState("1");
   const [enviando, setEnviando] = useState(false);
 
@@ -82,6 +87,8 @@ function LinhaDeProduto({ produto, erro, aoAdicionar }: PropsLinha) {
           <p className="mt-0.5 flex flex-wrap items-center gap-2 text-sm text-muted tabular-nums">
             {formatarMoeda(produto.preco)}
             <SeloDeEstoque estoque={produto.estoque} />
+            {/* Adicionar de novo soma à quantidade que já está no pedido. */}
+            {noPedido > 0 && <Badge>{formatarInteiro(noPedido)} no pedido</Badge>}
           </p>
         </div>
 
