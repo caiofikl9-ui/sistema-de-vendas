@@ -9,7 +9,7 @@ cd backend
 dotnet test
 ```
 
-São 51 casos, em cerca de 2 segundos. Os testes de regra de negócio rodam contra um SQL Server de verdade, num banco separado (`LojaVendas_Test`) que os próprios testes criam com os mesmos scripts da aplicação.
+São 52 casos, em cerca de 2 segundos. Os testes de regra de negócio rodam contra um SQL Server de verdade, num banco separado (`LojaVendas_Test`) que os próprios testes criam com os mesmos scripts da aplicação.
 
 - Por padrão: instância local com autenticação do Windows (`Server=localhost;Database=LojaVendas_Test;Trusted_Connection=True;TrustServerCertificate=True;`).
 - Outro servidor: defina `LOJA_TEST_CONNECTION`. Por segurança, o nome do banco precisa terminar em `_Test`; se não terminar, os testes recusam rodar, porque apagam os dados antes de cada caso.
@@ -53,7 +53,7 @@ As regras dos DTOs, como o `[ApiController]` aplica antes de o controller rodar.
 | `Recusa_cnpj_com_digito_verificador_errado` | Nada é gravado |
 | `Busca_por_cnpj_aceita_mascara` | A busca normaliza antes de consultar |
 
-### `PedidoServiceTests` (15 casos, banco real)
+### `PedidoServiceTests` (16 casos, banco real)
 
 Antes de cada teste, o banco volta ao cenário do enunciado: João da Silva, 5 monitores, 0 teclados.
 
@@ -71,6 +71,7 @@ Antes de cada teste, o banco volta ao cenário do enunciado: João da Silva, 5 m
 | `Nao_abre_pedido_para_cnpj_sem_cadastro` | 422 e nenhum pedido criado |
 | `Alterar_pedido_que_nao_existe_devolve_nao_encontrado` | 404 e estoque intacto |
 | `Lista_filtra_por_cliente_e_por_data` | Filtro por nome, por CNPJ com máscara, por dia, sem resultado para ontem, `%` não vira curinga, período invertido recusado |
+| `Filtro_so_de_letras_procura_no_nome_e_nao_no_comeco_do_cnpj` | "ab" não encontra o cliente de CNPJ `AB...`; "AB.12", com dígito, encontra |
 | `Datas_extremas_no_filtro_sao_recusadas_sem_erro_interno` | `9999-12-31`, `0001-01-01` e `1700-01-01` dão erro de validação, não erro interno |
 
 ## Outras verificações automáticas

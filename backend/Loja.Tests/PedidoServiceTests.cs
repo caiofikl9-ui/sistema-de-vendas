@@ -269,6 +269,29 @@ public class PedidoServiceTests(BancoFixture banco) : IAsyncLifetime
             new FiltroPedidosRequest { DataInicio = hoje, DataFim = hoje.AddDays(-1) }));
     }
 
+    [Fact]
+    public async Task Filtro_so_de_letras_procura_no_nome_e_nao_no_comeco_do_cnpj()
+    {
+        await using var escopo = banco.NovoEscopo();
+
+        // CNPJ alfanumérico que começa com letras.
+        await escopo.Clientes.CriarAsync(new CriarClienteRequest
+        {
+            Cnpj = "AB123456000110",
+            Nome = "Padaria Sol",
+            Email = "padaria@example.com",
+        });
+        await escopo.Pedidos.CriarAsync(new CriarPedidoRequest { Cnpj = "AB123456000110" });
+
+        // "ab" não está em nenhum nome: não pode casar com o CNPJ que começa com AB.
+        var soLetras = await escopo.Pedidos.ListarAsync(new FiltroPedidosRequest { Cliente = "ab" });
+        // Com um dígito, o texto passa a valer também como começo de CNPJ.
+        var comDigito = await escopo.Pedidos.ListarAsync(new FiltroPedidosRequest { Cliente = "AB.12" });
+
+        Assert.Empty(soLetras);
+        Assert.Equal("Padaria Sol", Assert.Single(comDigito).NomeCliente);
+    }
+
     [Theory]
     [InlineData("9999-12-31", null)]   // o "dia seguinte" do fim estouraria o DateOnly
     [InlineData(null, "0001-01-01")]   // não cabe no tipo de data do SQL Server

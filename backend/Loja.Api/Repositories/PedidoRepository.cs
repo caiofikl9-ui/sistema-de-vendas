@@ -39,8 +39,10 @@ public sealed class PedidoRepository(IDbSession sessao) : IPedidoRepository
             nome = $"%{EscaparLike(cliente.Trim())}%";
 
             // "11.222" digitado no filtro encontra o CNPJ gravado sem máscara.
+            // Só vale como CNPJ se tiver algum dígito: o CNPJ alfanumérico pode começar com
+            // letras, e sem essa regra "ab" (pedaço de nome) casaria com o CNPJ "AB...".
             var cnpjSemMascara = Cnpj.Normalizar(cliente);
-            if (cnpjSemMascara.Length > 0)
+            if (cnpjSemMascara.Any(char.IsAsciiDigit))
             {
                 cnpj = $"{EscaparLike(cnpjSemMascara)}%";
             }

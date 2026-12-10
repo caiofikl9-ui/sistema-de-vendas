@@ -17,7 +17,7 @@ Teste técnico de Desenvolvedor Fullstack: sistema interno de vendas de uma loja
 | [API](docs/api.md) | As 12 rotas com exemplos, regras de validação de cada campo, códigos de erro |
 | [Front](docs/frontend.md) | As cinco telas, hooks, camada de rede, componentes, máscaras, acessibilidade |
 | [Segurança](docs/seguranca.md) | Controles, testes de ataque feitos, defeitos encontrados e corrigidos, OWASP Top 10, riscos que ficam |
-| [Testes](docs/testes.md) | O que cada um dos 51 testes prova e o roteiro de teste manual |
+| [Testes](docs/testes.md) | O que cada um dos 52 testes prova e o roteiro de teste manual |
 
 ## Como rodar
 
@@ -91,7 +91,7 @@ cd backend
 dotnet test
 ```
 
-São 51 testes. Os de regra de negócio rodam contra um SQL Server de verdade, em um banco separado (`LojaVendas_Test`), criado pelos próprios testes. Por padrão usam a instância local com autenticação do Windows. Para outro servidor, defina `LOJA_TEST_CONNECTION` (o nome do banco precisa terminar em `_Test`).
+São 52 testes. Os de regra de negócio rodam contra um SQL Server de verdade, em um banco separado (`LojaVendas_Test`), criado pelos próprios testes. Por padrão usam a instância local com autenticação do Windows. Para outro servidor, defina `LOJA_TEST_CONNECTION` (o nome do banco precisa terminar em `_Test`).
 
 ### Criar o banco à mão (opcional)
 
