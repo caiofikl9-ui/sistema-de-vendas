@@ -40,4 +40,22 @@ public class ValidacaoTests
     [InlineData("nome@empresa.com.br")]
     [InlineData("  nome.sobrenome+vendas@empresa.com  ")]
     public void Email_valido_passa(string email) => Assert.Empty(Erros(Cliente(email: email)));
+
+    [Theory]
+    [InlineData("10.555")]
+    [InlineData("0.001")]
+    public void Preco_com_mais_de_duas_casas_e_recusado(string preco)
+    {
+        var valor = decimal.Parse(preco, System.Globalization.CultureInfo.InvariantCulture);
+
+        Assert.Contains("Preco", Erros(new CriarProdutoRequest { Nome = "Produto", Preco = valor, Estoque = 1 }));
+        Assert.Contains("PrecoUnitario", Erros(new AtualizarItemRequest { Quantidade = 1, PrecoUnitario = valor }));
+    }
+
+    [Fact]
+    public void Preco_com_duas_casas_ou_zeros_a_direita_passa()
+    {
+        Assert.Empty(Erros(new CriarProdutoRequest { Nome = "Produto", Preco = 10.50m, Estoque = 1 }));
+        Assert.Empty(Erros(new CriarProdutoRequest { Nome = "Produto", Preco = 10.500m, Estoque = 1 }));
+    }
 }

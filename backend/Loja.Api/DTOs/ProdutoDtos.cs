@@ -12,6 +12,7 @@ public sealed class CriarProdutoRequest
     // Anulável de propósito: sem isso, um JSON sem o campo viraria preço 0 e passaria.
     [Required(ErrorMessage = "Informe o preço.")]
     [Range(0, Limites.PrecoMaximo, ErrorMessage = "O preço deve ficar entre 0 e 9.999.999,99.")]
+    [Centavos]
     public decimal? Preco { get; set; }
 
     [Required(ErrorMessage = "Informe o estoque.")]

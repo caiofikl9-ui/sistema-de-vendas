@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Loja.Api.Validation;
 
 namespace Loja.Api.DTOs;
 
@@ -39,6 +40,7 @@ public sealed class AtualizarItemRequest
 
     [Required(ErrorMessage = "Informe o preço unitário.")]
     [Range(0, Limites.PrecoMaximo, ErrorMessage = "O preço unitário deve ficar entre 0 e 9.999.999,99.")]
+    [Centavos]
     public decimal? PrecoUnitario { get; set; }
 }
 
