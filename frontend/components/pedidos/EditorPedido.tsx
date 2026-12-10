@@ -1,0 +1,222 @@
+"use client";
+
+import Link from "next/link";
+import { useMemo, useState } from "react";
+import { estiloDeBotao } from "@/components/ui/Button";
+import { Carregando, ErroDeCarga } from "@/components/ui/Feedback";
+import { PageHeader, estiloLink } from "@/components/ui/Layout";
+import { ConfirmDialog } from "@/components/ui/Modal";
+import { useToast } from "@/components/ui/Toast";
+import { usePedido } from "@/hooks/usePedido";
+import type { ItemPedido, Produto } from "@/lib/api/tipos";
+import { formatarCnpj } from "@/lib/format/cnpj";
+import { formatarCodigoPedido } from "@/lib/format/data";
+import { deCentavos, formatarMoeda, paraCentavos } from "@/lib/format/moeda";
+import { ItensDoPedido, type Rascunho } from "./ItensDoPedido";
+import { ProdutosDisponiveis } from "./ProdutosDisponiveis";
+
+export function EditorPedido({ codPedido }: { codPedido: number }) {
+  const toast = useToast();
+  const { pedido, produtos, carregando, erro, salvando, recarregar, adicionarItem, atualizarItem, removerItem } =
+    usePedido(codPedido);
+
+  // O que o usuário está digitando em cada item e ainda não foi salvo.
+  const [rascunhos, setRascunhos] = useState<Record<number, Rascunho>>({});
+  const [itemParaRemover, setItemParaRemover] = useState<ItemPedido | null>(null);
+  const [removendo, setRemovendo] = useState(false);
+  const [erroPorProduto, setErroPorProduto] = useState<Record<number, string>>({});
+
+  // Total sempre visível e atualizado a cada tecla: usa o rascunho quando existe
+  // e o valor salvo quando não. Depois de salvar, bate com o ValorTotal do servidor.
+  const totalEmCentavos = useMemo(
+    () =>
+      (pedido?.itens ?? []).reduce((soma, item) => {
+        const rascunho = rascunhos[item.codProduto];
+        const quantidade = rascunho ? Number(rascunho.quantidade) || 0 : item.quantidade;
+        const preco = rascunho ? rascunho.precoUnitario : item.precoUnitario;
+        return soma + quantidade * paraCentavos(preco);
+      }, 0),
+    [pedido, rascunhos],
+  );
+
+  function descartarRascunho(codProduto: number, enviado?: Rascunho) {
+    setRascunhos((atuais) => {
+      const atual = atuais[codProduto];
+
+      // Se o usuário continuou digitando depois do envio, o rascunho novo fica.
+      if (!atual || (enviado && (atual.quantidade !== enviado.quantidade || atual.precoUnitario !== enviado.precoUnitario))) {
+        return atuais;
+      }
+
+      return semChave(atuais, codProduto);
+    });
+  }
+
+  async function aoAdicionar(produto: Produto, quantidade: number) {
+    setErroPorProduto((atuais) => semChave(atuais, produto.codProduto));
+
+    const resultado = await adicionarItem(produto.codProduto, quantidade);
+
+    if (resultado.ok) {
+      toast.sucesso(`${quantidade} × ${produto.nome} no pedido.`);
+    } else {
+      toast.erro(resultado.mensagem);
+      setErroPorProduto((atuais) => ({ ...atuais, [produto.codProduto]: resultado.mensagem }));
+    }
+
+    return resultado.ok;
+  }
+
+  async function aoSalvarItem(item: ItemPedido) {
+    const rascunho = rascunhos[item.codProduto];
+    if (!rascunho) {
+      return;
+    }
+
+    const quantidade = Number(rascunho.quantidade);
+
+    if (!Number.isInteger(quantidade) || quantidade < 1) {
+      toast.erro("A quantidade mínima é 1. Para tirar o produto do pedido, use Remover.");
+      descartarRascunho(item.codProduto);
+      return;
+    }
+
+    const mudou = quantidade !== item.quantidade || rascunho.precoUnitario !== item.precoUnitario;
+    if (!mudou) {
+      descartarRascunho(item.codProduto);
+      return;
+    }
+
+    const resultado = await atualizarItem(item.codProduto, quantidade, rascunho.precoUnitario);
+
+    if (resultado.ok) {
+      toast.sucesso(`${item.nomeProduto} atualizado. Total: ${formatarMoeda(resultado.pedido.valorTotal)}.`);
+      descartarRascunho(item.codProduto, rascunho);
+    } else {
+      // A API recusou (ex.: estoque). O campo volta ao valor que está gravado.
+      toast.erro(resultado.mensagem);
+      descartarRascunho(item.codProduto);
+    }
+  }
+
+  async function confirmarRemocao() {
+    if (!itemParaRemover) {
+      return;
+    }
+
+    setRemovendo(true);
+    const resultado = await removerItem(itemParaRemover.codProduto);
+    setRemovendo(false);
+    setItemParaRemover(null);
+
+    if (resultado.ok) {
+      descartarRascunho(itemParaRemover.codProduto);
+      toast.sucesso(`${itemParaRemover.nomeProduto} removido. O estoque foi devolvido.`);
+    } else {
+      toast.erro(resultado.mensagem);
+    }
+  }
+
+  const voltar = (
+    <Link href="/" className={estiloLink("inline-flex min-h-11 items-center sm:min-h-0")}>
+      ← Pedidos
+    </Link>
+  );
+
+  if (erro && !pedido) {
+    return (
+      <>
+        <PageHeader titulo={`Pedido ${formatarCodigoPedido(codPedido)}`} voltar={voltar} />
+        <ErroDeCarga mensagem={erro} aoTentarDeNovo={recarregar} />
+      </>
+    );
+  }
+
+  if (carregando || !pedido || !produtos) {
+    return (
+      <>
+        <PageHeader titulo={`Pedido ${formatarCodigoPedido(codPedido)}`} voltar={voltar} />
+        <Carregando rotulo="Carregando pedido" linhas={6} />
+      </>
+    );
+  }
+
+  const quantidadeDeItens = pedido.itens.length;
+
+  return (
+    <>
+      <PageHeader
+        titulo={`Pedido ${formatarCodigoPedido(pedido.codPedido)}`}
+        voltar={voltar}
+        descricao={
+          <>
+            {pedido.cliente.nome} · CNPJ {formatarCnpj(pedido.cliente.cnpj)}
+          </>
+        }
+      />
+
+      {/* pb: espaço para a barra do total, que fica fixa no rodapé. */}
+      <div className="grid items-start gap-6 pb-28 lg:grid-cols-2">
+        <ProdutosDisponiveis
+          produtos={produtos}
+          erroPorProduto={erroPorProduto}
+          aoAdicionar={aoAdicionar}
+        />
+
+        <ItensDoPedido
+          itens={pedido.itens}
+          rascunhos={rascunhos}
+          aoMudarRascunho={(codProduto, rascunho) => setRascunhos((atuais) => ({ ...atuais, [codProduto]: rascunho }))}
+          aoSalvar={aoSalvarItem}
+          aoPedirRemocao={setItemParaRemover}
+        />
+      </div>
+
+      <div className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-surface/95 backdrop-blur-sm">
+        <div className="mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
+          <div className="min-w-0">
+            <p className="text-xs font-medium tracking-wide text-muted uppercase">
+              Total do pedido
+              <span className="font-normal normal-case tracking-normal">
+                {" · "}
+                {quantidadeDeItens === 1 ? "1 produto" : `${quantidadeDeItens} produtos`}
+                {salvando && " · salvando…"}
+              </span>
+            </p>
+            {/* aria-live: o leitor de tela anuncia o novo total quando ele muda. */}
+            <p aria-live="polite" className="text-2xl font-semibold tabular-nums sm:text-3xl">
+              {formatarMoeda(deCentavos(totalEmCentavos))}
+            </p>
+          </div>
+
+          <Link href={`/pedidos/${pedido.codPedido}`} className={estiloDeBotao("primary")}>
+            Ver resumo
+          </Link>
+        </div>
+      </div>
+
+      <ConfirmDialog
+        aberto={itemParaRemover !== null}
+        titulo="Remover produto do pedido?"
+        mensagem={
+          itemParaRemover
+            ? `${itemParaRemover.nomeProduto} sai do pedido e ${
+                itemParaRemover.quantidade === 1 ? "1 unidade volta" : `${itemParaRemover.quantidade} unidades voltam`
+              } ao estoque.`
+            : ""
+        }
+        rotuloConfirmar="Remover"
+        carregando={removendo}
+        aoConfirmar={confirmarRemocao}
+        aoCancelar={() => setItemParaRemover(null)}
+      />
+    </>
+  );
+}
+
+/** Cópia do objeto sem uma das chaves. */
+function semChave<T>(objeto: Record<number, T>, chave: number): Record<number, T> {
+  const copia = { ...objeto };
+  delete copia[chave];
+  return copia;
+}
