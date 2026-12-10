@@ -20,6 +20,8 @@ builder.WebHost.ConfigureKestrel(kestrel =>
 {
     // Nenhuma requisição desta API passa de alguns KB. O padrão do Kestrel é 30 MB.
     kestrel.Limits.MaxRequestBodySize = 1024 * 1024;
+    // Não anuncia qual servidor responde.
+    kestrel.AddServerHeader = false;
 });
 
 builder.Services
