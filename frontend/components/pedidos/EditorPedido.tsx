@@ -27,6 +27,8 @@ export function EditorPedido({ codPedido }: { codPedido: number }) {
   const [erroPorProduto, setErroPorProduto] = useState<Record<number, string>>({});
   // O rascunho de cada item que já foi enviado e ainda espera resposta.
   const enviosEmAndamento = useRef<Record<number, Rascunho>>({});
+  // O mesmo, como estado, para a linha mostrar "Salvando…".
+  const [emEnvio, setEmEnvio] = useState<Record<number, boolean>>({});
 
   // Total sempre visível e atualizado a cada tecla: usa o rascunho quando existe
   // e o valor salvo quando não. Depois de salvar, bate com o ValorTotal do servidor.
@@ -96,10 +98,12 @@ export function EditorPedido({ codPedido }: { codPedido: number }) {
     }
 
     enviosEmAndamento.current[item.codProduto] = rascunho;
+    setEmEnvio((atuais) => ({ ...atuais, [item.codProduto]: true }));
     const resultado = await atualizarItem(item.codProduto, quantidade, rascunho.precoUnitario);
 
     if (enviosEmAndamento.current[item.codProduto] === rascunho) {
       delete enviosEmAndamento.current[item.codProduto];
+      setEmEnvio((atuais) => semChave(atuais, item.codProduto));
     }
 
     if (resultado.ok) {
@@ -182,8 +186,10 @@ export function EditorPedido({ codPedido }: { codPedido: number }) {
         <ItensDoPedido
           itens={pedido.itens}
           rascunhos={rascunhos}
+          emEnvio={emEnvio}
           aoMudarRascunho={(codProduto, rascunho) => setRascunhos((atuais) => ({ ...atuais, [codProduto]: rascunho }))}
           aoSalvar={aoSalvarItem}
+          aoDesfazer={(codProduto) => descartarRascunho(codProduto)}
           aoPedirRemocao={setItemParaRemover}
         />
       </div>

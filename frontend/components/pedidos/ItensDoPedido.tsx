@@ -1,7 +1,8 @@
 "use client";
 
-import type { FocusEvent, KeyboardEvent } from "react";
+import type { FocusEvent, KeyboardEvent, MouseEvent } from "react";
 import { Button } from "@/components/ui/Button";
+import { Badge } from "@/components/ui/Feedback";
 import { IntegerInput, MoneyInput } from "@/components/ui/Input";
 import { Card } from "@/components/ui/Layout";
 import type { ItemPedido } from "@/lib/api/tipos";
@@ -13,15 +14,34 @@ export type Rascunho = { quantidade: string; precoUnitario: number };
 type Props = {
   itens: ItemPedido[];
   rascunhos: Record<number, Rascunho>;
+  /** Itens cuja alteração já foi enviada e espera resposta. */
+  emEnvio: Record<number, boolean>;
   aoMudarRascunho: (codProduto: number, rascunho: Rascunho) => void;
-  /** Chamado quando o usuário termina de editar a linha (sai dela ou aperta Enter). */
+  /** Chamado quando o usuário termina de editar a linha (sai dela, aperta Enter ou clica em Salvar). */
   aoSalvar: (item: ItemPedido) => void;
+  /** Volta a linha ao valor gravado. */
+  aoDesfazer: (codProduto: number) => void;
   aoPedirRemocao: (item: ItemPedido) => void;
 };
 
-export function ItensDoPedido({ itens, rascunhos, aoMudarRascunho, aoSalvar, aoPedirRemocao }: Props) {
+/** O rascunho difere do que está gravado? */
+export function rascunhoAlterado(item: ItemPedido, rascunho: Rascunho | undefined): boolean {
   return (
-    <Card titulo="Itens do pedido" resumo={itens.length === 0 ? undefined : "Quantidade e preço podem ser alterados"}>
+    rascunho !== undefined &&
+    (rascunho.quantidade !== String(item.quantidade) || rascunho.precoUnitario !== item.precoUnitario)
+  );
+}
+
+// Os botões da linha não tiram o foco do campo ao serem clicados. Assim, clicar em Salvar,
+// Desfazer ou Remover não dispara antes o "saiu da linha, salva" (em nenhum navegador,
+// inclusive no Safari, que não foca botão no clique). Pelo teclado, nada muda.
+function manterFoco(evento: MouseEvent) {
+  evento.preventDefault();
+}
+
+export function ItensDoPedido({ itens, rascunhos, emEnvio, aoMudarRascunho, aoSalvar, aoDesfazer, aoPedirRemocao }: Props) {
+  return (
+    <Card titulo="Itens do pedido" resumo={itens.length === 0 ? undefined : "Edite quantidade e preço na própria linha"}>
       {itens.length === 0 ? (
         <p className="px-4 py-8 text-center text-sm text-muted">
           Nenhum produto no pedido. Adicione pela lista de produtos.
@@ -34,6 +54,8 @@ export function ItensDoPedido({ itens, rascunhos, aoMudarRascunho, aoSalvar, aoP
               precoUnitario: item.precoUnitario,
             };
 
+            const alterado = rascunhoAlterado(item, rascunhos[item.codProduto]);
+            const enviando = emEnvio[item.codProduto] === true;
             const subtotal = deCentavos((Number(rascunho.quantidade) || 0) * paraCentavos(rascunho.precoUnitario));
 
             // Salva quando o foco sai da linha inteira, não a cada campo:
@@ -58,11 +80,18 @@ export function ItensDoPedido({ itens, rascunhos, aoMudarRascunho, aoSalvar, aoP
               if (evento.key === "Enter") {
                 evento.preventDefault();
                 aoSalvar(item);
+              } else if (evento.key === "Escape" && alterado && !enviando) {
+                evento.preventDefault();
+                aoDesfazer(item.codProduto);
               }
             }
 
             return (
-              <li key={item.codProduto} onBlur={aoSairDaLinha} className="flex flex-col gap-3 px-4 py-3">
+              <li
+                key={item.codProduto}
+                onBlur={aoSairDaLinha}
+                className={`flex flex-col gap-3 px-4 py-3 transition-colors ${alterado ? "bg-warning-soft/40" : ""}`}
+              >
                 <div className="flex items-baseline justify-between gap-4">
                   <p className="font-medium">{item.nomeProduto}</p>
                   <p className="font-medium tabular-nums">
@@ -88,11 +117,47 @@ export function ItensDoPedido({ itens, rascunhos, aoMudarRascunho, aoSalvar, aoP
                     onKeyDown={aoTeclar}
                     className="w-36"
                   />
-                  <Button variante="ghost" className="ml-auto text-danger hover:bg-danger/10" onClick={() => aoPedirRemocao(item)}>
+                  <Button
+                    variante="ghost"
+                    className="ml-auto text-danger hover:bg-danger/10"
+                    onMouseDown={manterFoco}
+                    onClick={() => aoPedirRemocao(item)}
+                  >
                     Remover
                     <span className="sr-only"> {item.nomeProduto}</span>
                   </Button>
                 </div>
+
+                {(alterado || enviando) && (
+                  <div className="flex flex-wrap items-center gap-2">
+                    {enviando ? (
+                      <span role="status" className="text-sm text-muted">
+                        Salvando…
+                      </span>
+                    ) : (
+                      <>
+                        <Badge tom="alerta">Não salvo</Badge>
+                        <span className="text-sm text-muted">Enter salva, Esc desfaz.</span>
+                      </>
+                    )}
+                    <div className="ml-auto flex gap-2">
+                      <Button
+                        variante="secondary"
+                        tamanho="sm"
+                        onMouseDown={manterFoco}
+                        onClick={() => aoDesfazer(item.codProduto)}
+                        disabled={enviando}
+                      >
+                        Desfazer
+                        <span className="sr-only"> alteração de {item.nomeProduto}</span>
+                      </Button>
+                      <Button tamanho="sm" onMouseDown={manterFoco} onClick={() => aoSalvar(item)} carregando={enviando}>
+                        Salvar
+                        <span className="sr-only"> {item.nomeProduto}</span>
+                      </Button>
+                    </div>
+                  </div>
+                )}
               </li>
             );
           })}
