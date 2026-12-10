@@ -269,6 +269,45 @@ public class PedidoServiceTests(BancoFixture banco) : IAsyncLifetime
             new FiltroPedidosRequest { DataInicio = hoje, DataFim = hoje.AddDays(-1) }));
     }
 
+    [Fact]
+    public async Task Pedidos_que_dividem_produtos_alterados_ao_mesmo_tempo_nao_travam()
+    {
+        // Dois pedidos com os dois produtos. Cada vendedor mexe num produto diferente, ao mesmo tempo.
+        // A leitura do pedido completo fica fora da transação, então não há ciclo de espera (deadlock).
+        int codP, codQ;
+        await using (var preparo = banco.NovoEscopo())
+        {
+            codP = (await preparo.Produtos.CriarAsync(new CriarProdutoRequest { Nome = "Produto P", Preco = 1, Estoque = 1000 })).CodProduto;
+            codQ = (await preparo.Produtos.CriarAsync(new CriarProdutoRequest { Nome = "Produto Q", Preco = 1, Estoque = 1000 })).CodProduto;
+        }
+
+        var pedidos = new List<int>();
+        for (var i = 0; i < 4; i++)
+        {
+            await using var escopo = banco.NovoEscopo();
+            var pedido = await NovoPedidoAsync(escopo);
+            await escopo.Pedidos.AdicionarItemAsync(pedido, new AdicionarItemRequest { CodProduto = codP, Quantidade = 1 });
+            await escopo.Pedidos.AdicionarItemAsync(pedido, new AdicionarItemRequest { CodProduto = codQ, Quantidade = 1 });
+            pedidos.Add(pedido);
+        }
+
+        var tarefas = Enumerable.Range(0, 80).Select(async i =>
+        {
+            await using var escopo = banco.NovoEscopo();
+            var produto = i % 2 == 0 ? codP : codQ;
+            await escopo.Pedidos.AdicionarItemAsync(pedidos[i % 4], new AdicionarItemRequest { CodProduto = produto, Quantidade = 1 });
+        });
+
+        await Task.WhenAll(tarefas);
+
+        Assert.Equal(1000 - 4 - 40, await EstoqueAsync(codP));
+        Assert.Equal(1000 - 4 - 40, await EstoqueAsync(codQ));
+        Assert.Equal(0, await banco.ConsultarAsync<int>("""
+            SELECT COUNT(*) FROM dbo.Pedido p
+            WHERE p.ValorTotal <> (SELECT COALESCE(SUM(Quantidade * PrecoUnitario), 0) FROM dbo.ItensPedido WHERE CodPedido = p.CodPedido)
+            """));
+    }
+
     private static async Task<int> NovoPedidoAsync(Escopo escopo)
         => (await escopo.Pedidos.CriarAsync(new CriarPedidoRequest { Cnpj = CnpjJoao })).CodPedido;
 

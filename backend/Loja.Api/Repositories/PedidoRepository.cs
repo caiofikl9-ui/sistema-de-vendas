@@ -103,7 +103,8 @@ public sealed class PedidoRepository(IDbSession sessao) : IPedidoRepository
     {
         // UPDLOCK: quem chegar depois, para o mesmo pedido, espera esta transação terminar.
         // Como toda alteração de itens começa por aqui, os bloqueios seguem sempre a mesma
-        // ordem (Pedido, ItensPedido, Produto), o que evita deadlock entre elas.
+        // ordem (Pedido, ItensPedido, Produto). A leitura do pedido completo, que junta outros
+        // produtos, roda depois do commit (ver PedidoService), para não fechar ciclo de espera.
         const string sql = """
             SELECT CodPedido
               FROM dbo.Pedido WITH (UPDLOCK, ROWLOCK)

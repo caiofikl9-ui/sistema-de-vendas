@@ -57,8 +57,9 @@ public sealed class PedidoService(
         return await ObterAsync(codPedido, ct);
     }
 
-    public Task<PedidoDetalheResponse> AdicionarItemAsync(int codPedido, AdicionarItemRequest request, CancellationToken ct = default)
-        => sessao.EmTransacaoAsync(async () =>
+    public async Task<PedidoDetalheResponse> AdicionarItemAsync(int codPedido, AdicionarItemRequest request, CancellationToken ct = default)
+    {
+        await sessao.EmTransacaoAsync(async () =>
         {
             await BloquearPedidoAsync(codPedido, ct);
 
@@ -76,11 +77,17 @@ public sealed class PedidoService(
             }
 
             await pedidos.RecalcularTotalAsync(codPedido, ct);
-            return await ObterAsync(codPedido, ct);
+            return true;
         }, ct);
 
-    public Task<PedidoDetalheResponse> AtualizarItemAsync(int codPedido, int codProduto, AtualizarItemRequest request, CancellationToken ct = default)
-        => sessao.EmTransacaoAsync(async () =>
+        // A leitura do pedido fica fora da transação: dentro dela, o JOIN com Produto
+        // esperaria travas de outros pedidos que dividem produtos, e isso fecha um ciclo (deadlock).
+        return await ObterAsync(codPedido, ct);
+    }
+
+    public async Task<PedidoDetalheResponse> AtualizarItemAsync(int codPedido, int codProduto, AtualizarItemRequest request, CancellationToken ct = default)
+    {
+        await sessao.EmTransacaoAsync(async () =>
         {
             await BloquearPedidoAsync(codPedido, ct);
 
@@ -106,11 +113,17 @@ public sealed class PedidoService(
             }
 
             await pedidos.RecalcularTotalAsync(codPedido, ct);
-            return await ObterAsync(codPedido, ct);
+            return true;
         }, ct);
 
-    public Task<PedidoDetalheResponse> RemoverItemAsync(int codPedido, int codProduto, CancellationToken ct = default)
-        => sessao.EmTransacaoAsync(async () =>
+        // A leitura do pedido fica fora da transação: dentro dela, o JOIN com Produto
+        // esperaria travas de outros pedidos que dividem produtos, e isso fecha um ciclo (deadlock).
+        return await ObterAsync(codPedido, ct);
+    }
+
+    public async Task<PedidoDetalheResponse> RemoverItemAsync(int codPedido, int codProduto, CancellationToken ct = default)
+    {
+        await sessao.EmTransacaoAsync(async () =>
         {
             await BloquearPedidoAsync(codPedido, ct);
 
@@ -119,8 +132,13 @@ public sealed class PedidoService(
 
             await produtos.DevolverEstoqueAsync(codProduto, quantidadeRemovida, ct);
             await pedidos.RecalcularTotalAsync(codPedido, ct);
-            return await ObterAsync(codPedido, ct);
+            return true;
         }, ct);
+
+        // A leitura do pedido fica fora da transação: dentro dela, o JOIN com Produto
+        // esperaria travas de outros pedidos que dividem produtos, e isso fecha um ciclo (deadlock).
+        return await ObterAsync(codPedido, ct);
+    }
 
     private async Task BloquearPedidoAsync(int codPedido, CancellationToken ct)
     {
