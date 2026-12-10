@@ -132,7 +132,7 @@ export function ListaPedidos() {
         ) : (
           <Vazio
             titulo="Nenhum pedido ainda."
-            descricao="Abra o primeiro pedido informando o CNPJ de um cliente cadastrado."
+            descricao="Abra o primeiro pedido escolhendo um cliente cadastrado."
             acao={<Button onClick={() => setModalAberto(true)}>Novo pedido</Button>}
           />
         )
