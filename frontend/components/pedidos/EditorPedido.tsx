@@ -174,15 +174,12 @@ export function EditorPedido({ codPedido }: { codPedido: number }) {
         }
       />
 
-      {/* pb: espaço para a barra do total, que fica fixa no rodapé. */}
+      {/*
+        pb: espaço para a barra do total, que fica fixa no rodapé.
+        No celular, os itens vêm primeiro: quem adiciona um produto vê o item entrar sem
+        rolar a lista inteira. No computador, os produtos voltam para a coluna da esquerda.
+      */}
       <div className="grid items-start gap-6 pb-28 lg:grid-cols-2">
-        <ProdutosDisponiveis
-          produtos={produtos}
-          quantidadeNoPedido={quantidadeNoPedido}
-          erroPorProduto={erroPorProduto}
-          aoAdicionar={aoAdicionar}
-        />
-
         <ItensDoPedido
           itens={pedido.itens}
           rascunhos={rascunhos}
@@ -192,6 +189,15 @@ export function EditorPedido({ codPedido }: { codPedido: number }) {
           aoDesfazer={(codProduto) => descartarRascunho(codProduto)}
           aoPedirRemocao={setItemParaRemover}
         />
+
+        <div className="min-w-0 lg:order-first">
+          <ProdutosDisponiveis
+            produtos={produtos}
+            quantidadeNoPedido={quantidadeNoPedido}
+            erroPorProduto={erroPorProduto}
+            aoAdicionar={aoAdicionar}
+          />
+        </div>
       </div>
 
       <div className="fixed inset-x-0 bottom-0 z-10 border-t border-line bg-surface/95 backdrop-blur-sm">
