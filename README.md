@@ -6,6 +6,19 @@ Teste técnico de Desenvolvedor Fullstack: sistema interno de vendas de uma loja
 - **Banco:** SQL Server, com Dapper
 - **Front:** Next.js 16 (App Router), TypeScript e Tailwind CSS
 
+![Tela de pedido: dois monitores no pedido e o teclado recusado por falta de estoque](docs/imagens/pedido-editar.png)
+
+## Documentação
+
+| Documento | Conteúdo |
+| --- | --- |
+| [Arquitetura](docs/arquitetura.md) | Camadas da API, injeção de dependência, sessão de banco, tratamento de erros, o caminho de uma venda, configuração |
+| [Banco de dados](docs/banco-de-dados.md) | Modelo, tipos e restrições, regra de estoque, total, transações e concorrência, roteiro no SSMS |
+| [API](docs/api.md) | As 12 rotas com exemplos, regras de validação de cada campo, códigos de erro |
+| [Front](docs/frontend.md) | As cinco telas, hooks, camada de rede, componentes, máscaras, acessibilidade |
+| [Segurança](docs/seguranca.md) | Controles, testes de ataque feitos, defeitos encontrados e corrigidos, OWASP Top 10, riscos que ficam |
+| [Testes](docs/testes.md) | O que cada um dos 51 testes prova e o roteiro de teste manual |
+
 ## Como rodar
 
 ### Pré-requisitos
@@ -78,7 +91,7 @@ cd backend
 dotnet test
 ```
 
-São 32 testes. Os de regra de negócio rodam contra um SQL Server de verdade, em um banco separado (`LojaVendas_Test`), criado pelos próprios testes. Por padrão usam a instância local com autenticação do Windows. Para outro servidor, defina `LOJA_TEST_CONNECTION` (o nome do banco precisa terminar em `_Test`).
+São 51 testes. Os de regra de negócio rodam contra um SQL Server de verdade, em um banco separado (`LojaVendas_Test`), criado pelos próprios testes. Por padrão usam a instância local com autenticação do Windows. Para outro servidor, defina `LOJA_TEST_CONNECTION` (o nome do banco precisa terminar em `_Test`).
 
 ### Criar o banco à mão (opcional)
 
@@ -131,9 +144,10 @@ Erros saem no formato ProblemDetails (RFC 9457), com mensagem em português:
 
 | Status | Quando |
 | --- | --- |
-| 400 | Dado inválido (campo vazio, CNPJ com dígito errado) |
+| 400 | Dado inválido (campo vazio, CNPJ com dígito errado, preço com 3 casas, JSON malformado) |
 | 404 | Pedido, cliente ou item não encontrado |
 | 409 | CNPJ já cadastrado |
+| 413 | Corpo da requisição acima de 1 MB |
 | 422 | Regra de negócio: estoque insuficiente, cliente não cadastrado |
 
 As três rotas de item devolvem o pedido já atualizado, para a tela não precisar de uma segunda chamada.
@@ -201,10 +215,11 @@ Se nenhuma linha for afetada, não havia estoque e a transação é desfeita. N�
 ## Segurança
 
 - SQL sempre parametrizado (Dapper). O único SQL dinâmico é o `CREATE DATABASE`, com o nome validado e passado por `QUOTENAME`.
-- Entrada validada no servidor (anotações nos DTOs e regras nos serviços). A validação do front é só para avisar antes.
+- Entrada validada no servidor (anotações nos DTOs e regras nos serviços). A validação do front é só para avisar antes. Nomes são medidos sem os espaços das pontas e recusam caracteres invisíveis; dinheiro com mais de 2 casas é recusado, não arredondado.
+- Corpo de requisição limitado a 1 MB. Erro de JSON sai como "Formato inválido.", sem nome de tipo interno.
 - CORS restrito à origem do front (`Cors:Origens`).
 - Cabeçalhos: `Content-Security-Policy`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`. Fora de desenvolvimento, HSTS e redirecionamento para HTTPS.
-- Erro inesperado vai para o log com detalhes e sai para o cliente com texto genérico.
+- Erro inesperado vai para o log com detalhes e sai para o cliente com texto genérico. A API não anuncia o servidor (sem cabeçalho `Server`).
 - Nenhuma senha no repositório. A do Docker fica no `.env`, ignorado pelo git.
 - Swagger só em desenvolvimento.
 
@@ -215,4 +230,6 @@ Se nenhuma linha for afetada, não havia estoque e a transação é desfeita. N�
 - **Sem paginação** na listagem de pedidos.
 - **Sem exclusão ou edição** de pedido, produto e cliente, que o enunciado não pede.
 - **O usuário do banco é administrador** nos dois caminhos de desenvolvimento (sua conta do Windows ou o `sa` do Docker). Em produção a API usaria um usuário com permissão só nas quatro tabelas.
+- **Duas abas no mesmo pedido.** A alteração de item manda quantidade e preço inteiros. Se duas pessoas editarem o mesmo item ao mesmo tempo, vale a última; o estoque continua certo. Em produção caberia um controle de versão (`rowversion`) com resposta 409.
+- **Sem limite de requisições** por cliente e `AllowedHosts` aberto. Antes de publicar: rate limiter do ASP.NET e o domínio real em `AllowedHosts`.
 - **HTTPS e HSTS** estão configurados para fora de desenvolvimento, mas não foram testados atrás de um certificado real.
