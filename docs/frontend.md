@@ -32,17 +32,19 @@ As páginas em `app/` são finas: leem o parâmetro da URL e montam o componente
 - Sem pedidos: mensagem com o botão de abrir o primeiro. Sem resultado no filtro: mensagem com "Limpar filtros".
 - Cada linha tem "Detalhes" e "Editar".
 
-**Modal de novo pedido.** Pede o CNPJ, com máscara aplicada enquanto digita. Antes de chamar a API, confere o dígito verificador. Se o CNPJ está certo mas não há cliente, mostra a mensagem da API e um link "Cadastrar cliente". Se deu certo, fecha o modal, avisa com um toast e leva para a tela de pedido.
+**Modal de novo pedido.** Mostra os clientes cadastrados. O campo filtra por nome (sem diferenciar acento nem maiúscula) ou por CNPJ, e o usuário clica no cliente: ninguém precisa decorar CNPJ. Digitar o CNPJ completo também vale, com máscara aplicada enquanto digita e o dígito verificador conferido antes de chamar a API. Se o CNPJ está certo mas não há cliente, mostra a mensagem da API e um link "Cadastrar cliente" que leva o CNPJ já preenchido. Se deu certo, fecha o modal, avisa com um toast e leva para a tela de pedido.
 
 ![Modal de novo pedido](imagens/novo-pedido.png)
 
 ### 2. Tela de pedido (`/pedidos/[id]/editar`)
 
-- À esquerda, os **produtos da loja**, com preço, estoque ("3 em estoque", "Sem estoque") e um campo de quantidade com o botão Adicionar.
-- À direita, os **itens do pedido**. Quantidade e preço unitário podem ser editados na própria linha. O item é gravado quando o usuário sai da linha ou aperta Enter.
-- O **total do pedido** fica sempre visível, numa barra fixa no rodapé da tela, com o link "Ver resumo" para o detalhamento. Ele muda a cada tecla, usando o que está sendo digitado (o "rascunho"). Quando a API responde, o total oficial substitui a prévia.
+- À esquerda, os **produtos da loja**, com preço, estoque ("3 em estoque", "Sem estoque") e um campo de quantidade com o botão Adicionar. O produto que já está no pedido mostra "2 no pedido": adicionar de novo soma a essa quantidade.
+- À direita, os **itens do pedido**. Quantidade e preço unitário podem ser editados na própria linha. A linha alterada fica destacada, com "Não salvo" e os botões Desfazer e Salvar. Enter salva, Esc desfaz, e sair da linha também salva.
+- No celular, os itens vêm antes dos produtos: quem adiciona um produto vê o item entrar sem rolar a lista inteira.
+- O **total do pedido** fica sempre visível, numa barra fixa no rodapé da tela. Ele muda a cada tecla, usando o que está sendo digitado (o "rascunho"). Quando a API responde, o total oficial substitui a prévia. Ao lado, a situação: "Tudo salvo", "Salvando…" ou "1 alteração não salva".
+- Não existe "salvar pedido": cada alteração é gravada na hora. O botão **Concluir** grava o que ainda estiver em edição, espera a resposta e leva ao detalhamento. Se a API recusar, fica na tela, com o aviso.
 - Pedir mais do que o estoque: a API recusa, a tela mostra a mensagem perto do produto e num toast, e o campo volta ao valor gravado.
-- Remover pede confirmação: "Monitor sai do pedido e 2 unidades voltam ao estoque." O foco começa em Cancelar, que é o caminho seguro.
+- Remover pede confirmação: "Monitor sai do pedido e 2 unidades voltam ao estoque." O foco começa em Cancelar, que é o caminho seguro. Clicar em Remover, Desfazer ou Salvar não tira o foco do campo (`onMouseDown` com `preventDefault`), então não dispara antes o salvamento de "saiu da linha". Testado no Chrome; no Safari, que trata o foco no clique de outro jeito, não foi testado.
 - O botão Adicionar fica ativo mesmo em produto sem estoque. É de propósito: quem decide é a API, e a mensagem dela explica o motivo. Esconder o botão deixaria o usuário sem saber por quê.
 
 ![Tela de pedido](imagens/pedido-editar.png)
@@ -60,6 +62,8 @@ Formulário em cima, lista dos cadastrados embaixo, para o usuário ver o que ac
 - Validação no navegador antes de enviar (campo vazio, CNPJ com dígito errado, e-mail fora do formato), com a mensagem embaixo do campo.
 - Se a API recusar, as mensagens dela vão para os campos certos (`ApiError.campos`). CNPJ repetido (409) aparece no campo CNPJ.
 - Sucesso: toast, formulário limpo, lista atualizada.
+- Cada cliente da lista tem o atalho "Novo pedido", que abre o modal com o cliente já escolhido.
+- `/clientes/novo?cnpj=...` abre o formulário com o CNPJ preenchido (é para onde leva o "Cadastrar cliente" do novo pedido).
 
 ![Cadastro de produtos](imagens/produtos.png)
 
@@ -84,6 +88,7 @@ Todo estado de tela é gerenciado com hooks do React, sem biblioteca externa.
 - Cada operação devolve o pedido atualizado pelo servidor, que substitui o estado local. A tela nunca calcula estoque por conta própria.
 - Depois de cada operação, deu certo ou não, a lista de produtos é relida, porque o estoque pode ter mudado.
 - Devolve `{ ok: true, pedido }` ou `{ ok: false, mensagem }`, para a tela decidir o que mostrar.
+- `aguardar()` espera as operações em andamento e devolve `false` se a última foi recusada. O botão Concluir usa para não sair da tela escondendo um erro.
 
 ### `useValorComAtraso(valor, atrasoMs = 350)`
 

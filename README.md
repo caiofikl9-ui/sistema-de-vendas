@@ -105,10 +105,10 @@ sqlcmd -S localhost -E -C -d LojaVendas -f 65001 -i database/002_seed.sql
 
 Os dados iniciais trazem exatamente a situação descrita: o cliente **João da Silva** (CNPJ `11.222.333/0001-81`), **5 monitores** e **0 teclados USB** em estoque.
 
-1. Na tela inicial, clique em **Novo pedido** e informe o CNPJ `11.222.333/0001-81`.
+1. Na tela inicial, clique em **Novo pedido**, escolha **João da Silva** na lista (ou digite o CNPJ `11.222.333/0001-81`) e abra o pedido.
 2. Adicione **2 monitores**. O total vai a R$ 1.799,80 e o estoque cai para 3.
 3. Tente adicionar **1 teclado USB**. O sistema recusa: *Estoque insuficiente de "Teclado USB": solicitado 1, disponível 0.* O pedido e o total não mudam.
-4. Altere a quantidade ou o preço unitário do monitor. O total acompanha enquanto você digita e é gravado ao sair do campo.
+4. Altere a quantidade ou o preço unitário do monitor. O total acompanha enquanto você digita, e a linha mostra "Não salvo" até você apertar Enter, clicar em Salvar ou sair da linha.
 5. Remova o item. O sistema pede confirmação e devolve as unidades ao estoque.
 
 O arquivo `database/demo.sql` tem as consultas para acompanhar esses passos direto no banco.

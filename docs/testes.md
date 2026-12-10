@@ -95,37 +95,39 @@ Com a API e o front rodando e o banco no estado inicial (ver o README).
 ### Pedidos e cenário do enunciado
 
 1. Abra http://localhost:3000. A lista está vazia, com o botão "Novo pedido".
-2. Clique em "Novo pedido" e digite `11222333000182` (dígito errado). Esperado: "CNPJ inválido", sem chamar a API.
-3. Digite `12ABC34501DE35`. Esperado: máscara `12.ABC.345/01DE-35` e, ao enviar, "Não há cliente cadastrado..." com o link "Cadastrar cliente".
-4. Digite `11.222.333/0001-81`. Esperado: toast de sucesso e a tela de pedido aberta.
-5. Adicione 2 monitores. Esperado: total R$ 1.799,80; o monitor mostra "3 em estoque".
-6. Adicione 1 teclado. Esperado: "Estoque insuficiente de "Teclado USB": solicitado 1, disponível 0." O total não muda.
-7. No item Monitor, digite o preço `850,00`. Esperado: o total muda para R$ 1.700,00 enquanto digita. Aperte Enter: gravado.
-8. Mude a quantidade para 9. Esperado: recusado ("solicitado 9, disponível 5"), o campo volta para 2 e o total para R$ 1.700,00.
-9. Clique em Remover e depois em Cancelar. Esperado: nada muda. Remova de novo e confirme. Esperado: total R$ 0,00; o monitor volta a "5 em estoque".
-10. Volte à lista. Esperado: o pedido aparece com o total atual.
+2. Clique em "Novo pedido". Esperado: a lista mostra João da Silva. Digite `joa`: ele continua na lista (a busca ignora acento).
+3. Digite `11222333000182` (dígito errado) e aperte Enter. Esperado: "CNPJ inválido", sem chamar a API.
+4. Digite `12ABC34501DE35`. Esperado: máscara `12.ABC.345/01DE-35` e, ao enviar, "Não há cliente cadastrado..." com o link "Cadastrar cliente", que abre o cadastro com esse CNPJ preenchido.
+5. Digite `jo`, clique em João da Silva e em "Abrir pedido para João". Esperado: toast de sucesso e a tela de pedido aberta.
+6. Adicione 2 monitores. Esperado: total R$ 1.799,80; o monitor mostra "3 em estoque" e "2 no pedido".
+7. Adicione 1 teclado. Esperado: "Estoque insuficiente de "Teclado USB": solicitado 1, disponível 0." O total não muda.
+8. No item Monitor, digite o preço `850,00`. Esperado: o total muda para R$ 1.700,00 enquanto digita; a linha mostra "Não salvo" e o rodapé "1 alteração não salva". Clique em Desfazer: volta a R$ 899,90, sem chamar a API. Digite de novo e clique em Salvar (ou Enter): gravado, rodapé "Tudo salvo".
+9. Mude a quantidade para 9 e aperte Enter. Esperado: recusado ("solicitado 9, disponível 5"), o campo volta para 2 e o total para R$ 1.700,00.
+10. Mude a quantidade para 4, clique em Remover e depois em Cancelar. Esperado: nada é enviado e o 4 continua na linha. Aperte Esc: volta para 2. Remova de novo e confirme. Esperado: só a remoção é enviada; total R$ 0,00; o monitor volta a "5 em estoque".
+11. Adicione 1 monitor, mude a quantidade para 3 e clique em Concluir. Esperado: a alteração é gravada e o detalhamento abre com 3 monitores.
+12. Volte à lista. Esperado: o pedido aparece com o total atual.
 
 ### Filtros
 
-11. Filtre por "joão", por "11.222" e por um nome que não existe. Esperado: o pedido aparece nos dois primeiros; no terceiro, "Nenhum pedido com esses filtros".
-12. Ponha "De" depois de "Até". Esperado: "A data final vem antes da inicial."
+13. Filtre por "joão", por "11.222" e por um nome que não existe. Esperado: o pedido aparece nos dois primeiros; no terceiro, "Nenhum pedido com esses filtros".
+14. Ponha "De" depois de "Até". Esperado: "A data final vem antes da inicial."
 
 ### Cadastros
 
-13. Em Produtos, envie o formulário vazio. Esperado: mensagem embaixo de cada campo.
-14. Cadastre "Mouse sem fio", preço digitando `12990` (aparece `129,90`), estoque 8. Esperado: toast e o produto na lista.
-15. Em Clientes, tente o CNPJ `11.222.333/0001-81`. Esperado: "Já existe um cliente cadastrado com este CNPJ." no campo CNPJ.
-16. Cadastre o CNPJ `12.ABC.345/01DE-35` com e-mail `a@b`. Esperado: e-mail recusado. Corrija e envie: cadastrado.
+15. Em Produtos, envie o formulário vazio. Esperado: mensagem embaixo de cada campo.
+16. Cadastre "Mouse sem fio", preço digitando `12990` (aparece `129,90`), estoque 8. Esperado: toast e o produto na lista.
+17. Em Clientes, tente o CNPJ `11.222.333/0001-81`. Esperado: "Já existe um cliente cadastrado com este CNPJ." no campo CNPJ.
+18. Cadastre o CNPJ `12.ABC.345/01DE-35` com e-mail `a@b`. Esperado: e-mail recusado. Corrija e envie: cadastrado. Na linha do cliente, "Novo pedido" abre o modal com ele já escolhido.
 
 ### Erros e casos de borda
 
-17. Abra `/pedidos/999`. Esperado: "Pedido 999 não encontrado."
-18. Abra `/pedidos/abc/editar`. Esperado: mensagem de código inválido, sem chamar a API.
-19. Pare a API e recarregue a lista. Esperado: "Não foi possível falar com o servidor..." com "Tentar de novo".
+19. Abra `/pedidos/999`. Esperado: "Pedido 999 não encontrado."
+20. Abra `/pedidos/abc/editar`. Esperado: mensagem de código inválido, sem chamar a API.
+21. Pare a API e recarregue a lista. Esperado: "Não foi possível falar com o servidor..." com "Tentar de novo".
 
 ### Celular
 
-20. No navegador, simule 375 px de largura. Esperado: sem rolagem horizontal; tabelas viram cartões; na tela de pedido, o total fica numa barra fixa no rodapé.
+22. No navegador, simule 375 px de largura. Esperado: sem rolagem horizontal; tabelas viram cartões; na tela de pedido, os itens vêm antes dos produtos e o total fica numa barra fixa no rodapé.
 
 ## O que não tem teste automatizado
 
