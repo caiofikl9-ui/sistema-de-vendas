@@ -24,6 +24,13 @@ public sealed class PedidoService(
             throw new ValidacaoException("A data inicial não pode ser depois da data final.");
         }
 
+        // Fora dessa faixa a conta do "dia seguinte" estoura (9999-12-31) e o parâmetro
+        // não cabe no tipo de data que vai para o SQL Server (antes de 1753).
+        if (ForaDaFaixa(filtro.DataInicio) || ForaDaFaixa(filtro.DataFim))
+        {
+            throw new ValidacaoException("Use datas entre 01/01/1900 e 31/12/9998.");
+        }
+
         // DataPedido tem hora. Para incluir o último dia inteiro, o fim vira
         // "antes da meia-noite do dia seguinte".
         var inicio = filtro.DataInicio?.ToDateTime(TimeOnly.MinValue);
@@ -139,6 +146,11 @@ public sealed class PedidoService(
         // esperaria travas de outros pedidos que dividem produtos, e isso fecha um ciclo (deadlock).
         return await ObterAsync(codPedido, ct);
     }
+
+    private static readonly DateOnly DataMinima = new(1900, 1, 1);
+    private static readonly DateOnly DataMaxima = new(9998, 12, 31);
+
+    private static bool ForaDaFaixa(DateOnly? data) => data < DataMinima || data > DataMaxima;
 
     private async Task BloquearPedidoAsync(int codPedido, CancellationToken ct)
     {

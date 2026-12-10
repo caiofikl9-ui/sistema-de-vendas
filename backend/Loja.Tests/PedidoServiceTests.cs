@@ -269,6 +269,23 @@ public class PedidoServiceTests(BancoFixture banco) : IAsyncLifetime
             new FiltroPedidosRequest { DataInicio = hoje, DataFim = hoje.AddDays(-1) }));
     }
 
+    [Theory]
+    [InlineData("9999-12-31", null)]   // o "dia seguinte" do fim estouraria o DateOnly
+    [InlineData(null, "0001-01-01")]   // não cabe no tipo de data do SQL Server
+    [InlineData("1700-01-01", null)]
+    public async Task Datas_extremas_no_filtro_sao_recusadas_sem_erro_interno(string? fim, string? inicio)
+    {
+        await using var escopo = banco.NovoEscopo();
+
+        var filtro = new FiltroPedidosRequest
+        {
+            DataInicio = inicio is null ? null : DateOnly.Parse(inicio),
+            DataFim = fim is null ? null : DateOnly.Parse(fim),
+        };
+
+        await Assert.ThrowsAsync<ValidacaoException>(() => escopo.Pedidos.ListarAsync(filtro));
+    }
+
     [Fact]
     public async Task Pedidos_que_dividem_produtos_alterados_ao_mesmo_tempo_nao_travam()
     {
