@@ -1,11 +1,12 @@
 using System.ComponentModel.DataAnnotations;
+using Loja.Api.Validation;
 
 namespace Loja.Api.DTOs;
 
 public sealed class CriarProdutoRequest
 {
     [Required(ErrorMessage = "Informe o nome do produto.")]
-    [StringLength(150, MinimumLength = 2, ErrorMessage = "O nome deve ter de 2 a 150 caracteres.")]
+    [Texto(2, 150)]
     public string Nome { get; set; } = string.Empty;
 
     // Anulável de propósito: sem isso, um JSON sem o campo viraria preço 0 e passaria.

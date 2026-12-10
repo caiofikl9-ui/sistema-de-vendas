@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Loja.Api.Validation;
 
 namespace Loja.Api.DTOs;
 
@@ -10,12 +11,13 @@ public sealed class CriarClienteRequest
     public string Cnpj { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "Informe o nome.")]
-    [StringLength(150, MinimumLength = 2, ErrorMessage = "O nome deve ter de 2 a 150 caracteres.")]
+    [Texto(2, 150)]
     public string Nome { get; set; } = string.Empty;
 
     [Required(ErrorMessage = "Informe o e-mail.")]
     [StringLength(254, ErrorMessage = "O e-mail deve ter no máximo 254 caracteres.")]
-    [EmailAddress(ErrorMessage = "Informe um e-mail válido.")]
+    // Mesmo formato que a tela confere: algo@dominio.ext, sem espaço nem caractere invisível.
+    [RegularExpression(@"^\s*[^\s@\p{C}]+@[^\s@\p{C}]+\.[^\s@\p{C}]+\s*$", ErrorMessage = "Informe um e-mail válido, como nome@empresa.com.br.")]
     public string Email { get; set; } = string.Empty;
 }
 
