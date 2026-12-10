@@ -173,7 +173,7 @@ cd frontend
 npm install
 npm run dev      # desenvolvimento, http://localhost:3000
 npm run lint     # ESLint
-npx tsc --noEmit # checagem de tipos
+npx next typegen && npx tsc --noEmit # checagem de tipos (o typegen cria os tipos das rotas num clone novo)
 npm run build    # build de produção
 npm start        # serve o build de produção
 ```

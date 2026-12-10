@@ -81,7 +81,7 @@ dotnet build Loja.sln                                          # 0 avisos, 0 err
 dotnet list Loja.sln package --vulnerable --include-transitive # nenhum pacote vulnerável
 
 cd ../frontend
-npx tsc --noEmit   # tipos
+npx next typegen && npx tsc --noEmit   # tipos (o typegen cria os tipos das rotas num clone novo)
 npm run lint       # ESLint
 npm run build      # build de produção
 npm audit          # nenhuma vulnerabilidade
