@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/Button";
 import { DataTable, type Coluna } from "@/components/ui/DataTable";
 import { AvisoDeErro, Carregando, ErroDeCarga, Vazio } from "@/components/ui/Feedback";
 import { CnpjInput, Input } from "@/components/ui/Input";
+import { NovoPedidoModal } from "@/components/pedidos/NovoPedidoModal";
 import { Card, PageHeader } from "@/components/ui/Layout";
 import { useToast } from "@/components/ui/Toast";
 import { useConsulta } from "@/hooks/useConsulta";
@@ -26,11 +27,17 @@ const colunas: Coluna<Cliente>[] = [
 // Checagem simples de formato. A validação que vale é a do servidor.
 const FORMATO_DE_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export function CadastroCliente() {
+type Props = {
+  /** CNPJ vindo do novo pedido ("Cadastrar cliente"): o campo já começa preenchido. */
+  cnpjInicial?: string;
+};
+
+export function CadastroCliente({ cnpjInicial }: Props) {
   const toast = useToast();
   const campoCnpj = useRef<HTMLInputElement>(null);
 
-  const [cnpj, setCnpj] = useState("");
+  const [cnpj, setCnpj] = useState(() => formatarCnpj(cnpjInicial ?? ""));
+  const [clienteDoPedido, setClienteDoPedido] = useState<Cliente>();
   const [nome, setNome] = useState("");
   const [email, setEmail] = useState("");
   const [erros, setErros] = useState<Erros>({});
@@ -152,10 +159,22 @@ export function CadastroCliente() {
               linhas={lista.dados}
               chaveDaLinha={(cliente) => cliente.codCliente}
               atualizando={lista.carregando}
+              acoes={(cliente) => (
+                <Button variante="ghost" tamanho="sm" onClick={() => setClienteDoPedido(cliente)}>
+                  Novo pedido
+                  <span className="sr-only"> para {cliente.nome}</span>
+                </Button>
+              )}
             />
           )}
         </div>
       </div>
+
+      <NovoPedidoModal
+        aberto={clienteDoPedido !== undefined}
+        aoFechar={() => setClienteDoPedido(undefined)}
+        clienteInicial={clienteDoPedido}
+      />
     </>
   );
 }
