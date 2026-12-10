@@ -1,0 +1,22 @@
+# Segredos locais
+.env
+.env.*
+!.env.example
+
+# .NET
+bin/
+obj/
+.vs/
+*.user
+TestResults/
+
+# Node / Next.js (o front tem um .gitignore proprio, mais completo)
+node_modules/
+.next/
+
+# Ferramentas e sistema
+.claude/
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

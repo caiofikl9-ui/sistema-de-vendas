@@ -1,0 +1,17 @@
+# SQL Server para quem não tem uma instância instalada.
+# Uso: copie .env.example para .env, defina a senha e rode "docker compose up -d".
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Developer
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?Defina MSSQL_SA_PASSWORD no arquivo .env}
+    ports:
+      # Só a própria máquina acessa. A porta 14333 evita conflito com um SQL Server local (1433).
+      - "127.0.0.1:14333:1433"
+    volumes:
+      - sqlserver-dados:/var/opt/mssql
+
+volumes:
+  sqlserver-dados:
