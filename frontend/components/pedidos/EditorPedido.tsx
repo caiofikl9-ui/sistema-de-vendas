@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useMemo, useRef, useState } from "react";
-import { estiloDeBotao } from "@/components/ui/Button";
+import { Button } from "@/components/ui/Button";
 import { Carregando, ErroDeCarga } from "@/components/ui/Feedback";
 import { PageHeader, estiloLink } from "@/components/ui/Layout";
 import { ConfirmDialog } from "@/components/ui/Modal";
@@ -12,12 +13,13 @@ import type { ItemPedido, Produto } from "@/lib/api/tipos";
 import { formatarCnpj } from "@/lib/format/cnpj";
 import { formatarCodigoPedido } from "@/lib/format/data";
 import { deCentavos, formatarMoeda, paraCentavos } from "@/lib/format/moeda";
-import { ItensDoPedido, type Rascunho } from "./ItensDoPedido";
+import { ItensDoPedido, rascunhoAlterado, type Rascunho } from "./ItensDoPedido";
 import { ProdutosDisponiveis } from "./ProdutosDisponiveis";
 
 export function EditorPedido({ codPedido }: { codPedido: number }) {
   const toast = useToast();
-  const { pedido, produtos, carregando, erro, salvando, recarregar, adicionarItem, atualizarItem, removerItem } =
+  const router = useRouter();
+  const { pedido, produtos, carregando, erro, salvando, recarregar, adicionarItem, atualizarItem, removerItem, aguardar } =
     usePedido(codPedido);
 
   // O que o usuário está digitando em cada item e ainda não foi salvo.
@@ -29,6 +31,7 @@ export function EditorPedido({ codPedido }: { codPedido: number }) {
   const enviosEmAndamento = useRef<Record<number, Rascunho>>({});
   // O mesmo, como estado, para a linha mostrar "Salvando…".
   const [emEnvio, setEmEnvio] = useState<Record<number, boolean>>({});
+  const [concluindo, setConcluindo] = useState(false);
 
   // Total sempre visível e atualizado a cada tecla: usa o rascunho quando existe
   // e o valor salvo quando não. Depois de salvar, bate com o ValorTotal do servidor.
@@ -71,10 +74,11 @@ export function EditorPedido({ codPedido }: { codPedido: number }) {
     return resultado.ok;
   }
 
-  async function aoSalvarItem(item: ItemPedido) {
+  /** Devolve false se a alteração não foi gravada (quantidade inválida ou recusa da API). */
+  async function aoSalvarItem(item: ItemPedido): Promise<boolean> {
     const rascunho = rascunhos[item.codProduto];
     if (!rascunho) {
-      return;
+      return true;
     }
 
     const quantidade = Number(rascunho.quantidade);
@@ -82,19 +86,20 @@ export function EditorPedido({ codPedido }: { codPedido: number }) {
     if (!Number.isInteger(quantidade) || quantidade < 1) {
       toast.erro("A quantidade mínima é 1. Para tirar o produto do pedido, use Remover.");
       descartarRascunho(item.codProduto);
-      return;
+      return false;
     }
 
     const mudou = quantidade !== item.quantidade || rascunho.precoUnitario !== item.precoUnitario;
     if (!mudou) {
       descartarRascunho(item.codProduto);
-      return;
+      return true;
     }
 
     // Enter e depois sair da linha, antes da resposta, pediriam o mesmo envio duas vezes.
+    // O envio que já está na fila decide; quem precisar do resultado usa aguardar().
     const emAndamento = enviosEmAndamento.current[item.codProduto];
     if (emAndamento && mesmoRascunho(emAndamento, rascunho)) {
-      return;
+      return true;
     }
 
     enviosEmAndamento.current[item.codProduto] = rascunho;
@@ -113,6 +118,25 @@ export function EditorPedido({ codPedido }: { codPedido: number }) {
       // A API recusou (ex.: estoque). O campo volta ao valor que está gravado.
       toast.erro(resultado.mensagem);
       descartarRascunho(item.codProduto);
+    }
+
+    return resultado.ok;
+  }
+
+  // Grava o que ainda está em edição (no Safari, clicar no botão não tira o foco da linha)
+  // e espera a fila terminar antes de ir ao resumo. Se algo foi recusado, fica na tela,
+  // onde estão o aviso e o campo de volta ao valor gravado.
+  async function concluir() {
+    setConcluindo(true);
+
+    const emEdicao = (pedido?.itens ?? []).filter((item) => rascunhoAlterado(item, rascunhos[item.codProduto]));
+    const salvos = await Promise.all(emEdicao.map(aoSalvarItem));
+    const tudoCerto = salvos.every(Boolean) && (await aguardar());
+
+    if (tudoCerto) {
+      router.push(`/pedidos/${codPedido}`);
+    } else {
+      setConcluindo(false);
     }
   }
 
@@ -161,6 +185,15 @@ export function EditorPedido({ codPedido }: { codPedido: number }) {
   const quantidadeDeItens = pedido.itens.length;
 
   const quantidadeNoPedido = Object.fromEntries(pedido.itens.map((item) => [item.codProduto, item.quantidade]));
+  const naoSalvos = pedido.itens.filter(
+    (item) => rascunhoAlterado(item, rascunhos[item.codProduto]) && !emEnvio[item.codProduto],
+  ).length;
+
+  const situacao = salvando
+    ? { texto: "Salvando…", classe: "text-muted" }
+    : naoSalvos > 0
+      ? { texto: naoSalvos === 1 ? "1 alteração não salva" : `${naoSalvos} alterações não salvas`, classe: "text-warning" }
+      : { texto: "Tudo salvo", classe: "text-success" };
 
   return (
     <>
@@ -208,7 +241,10 @@ export function EditorPedido({ codPedido }: { codPedido: number }) {
               <span className="font-normal normal-case tracking-normal">
                 {" · "}
                 {quantidadeDeItens === 1 ? "1 produto" : `${quantidadeDeItens} produtos`}
-                {salvando && " · salvando…"}
+                {" · "}
+                <span role="status" className={`font-medium ${situacao.classe}`}>
+                  {situacao.texto}
+                </span>
               </span>
             </p>
             {/* aria-live: o leitor de tela anuncia o novo total quando ele muda. */}
@@ -217,9 +253,10 @@ export function EditorPedido({ codPedido }: { codPedido: number }) {
             </p>
           </div>
 
-          <Link href={`/pedidos/${pedido.codPedido}`} className={estiloDeBotao("primary")}>
-            Ver resumo
-          </Link>
+          {/* Não há "salvar pedido": cada alteração é gravada na hora. Concluir só leva ao resumo. */}
+          <Button onClick={concluir} carregando={concluindo}>
+            Concluir
+          </Button>
         </div>
       </div>
 
