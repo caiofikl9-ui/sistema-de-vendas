@@ -27,12 +27,19 @@ builder.Services
     {
         // Faz os erros de validação usarem o nome do campo como vai no JSON ("nome", não "Nome").
         opcoes.ModelMetadataDetailsProviders.Add(new SystemTextJsonValidationMetadataProvider());
+
+        // Mensagens de valor inválido na URL (ex.: ?dataInicio=2026-13-40), em português.
+        var mensagens = opcoes.ModelBindingMessageProvider;
+        mensagens.SetAttemptedValueIsInvalidAccessor((_, _) => "Valor inválido.");
+        mensagens.SetValueIsInvalidAccessor(_ => "Valor inválido.");
+        mensagens.SetValueMustBeANumberAccessor(_ => "Informe um número.");
+        mensagens.SetNonPropertyAttemptedValueIsInvalidAccessor(_ => "Valor inválido.");
     })
     .ConfigureApiBehaviorOptions(opcoes =>
     {
         // Resposta 400 automática do [ApiController], com título em português.
         opcoes.InvalidModelStateResponseFactory = contexto => new BadRequestObjectResult(
-            new ValidationProblemDetails(contexto.ModelState)
+            new ValidationProblemDetails(ErrosDeValidacao.Limpar(contexto))
             {
                 Status = StatusCodes.Status400BadRequest,
                 Title = "Dados inválidos",
