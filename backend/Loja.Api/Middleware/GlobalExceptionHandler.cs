@@ -1,0 +1,59 @@
+using Loja.Api.Exceptions;
+using Microsoft.AspNetCore.Diagnostics;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Data.SqlClient;
+
+namespace Loja.Api.Middleware;
+
+/// <summary>
+/// Ponto único que transforma exceção em resposta HTTP no formato ProblemDetails (RFC 9457).
+/// Erro previsto sai com a mensagem do domínio. Erro inesperado vai para o log
+/// com todos os detalhes e sai para o cliente com um texto genérico.
+/// </summary>
+public sealed class GlobalExceptionHandler(
+    ILogger<GlobalExceptionHandler> logger,
+    IProblemDetailsService problemDetailsService) : IExceptionHandler
+{
+    private const int ErroVitimaDeDeadlock = 1205;
+
+    public async ValueTask<bool> TryHandleAsync(HttpContext contexto, Exception excecao, CancellationToken ct)
+    {
+        if (excecao is OperationCanceledException && contexto.RequestAborted.IsCancellationRequested)
+        {
+            // O cliente desistiu da requisição. Não há a quem responder.
+            return true;
+        }
+
+        var (status, titulo, detalhe) = excecao switch
+        {
+            AppException app => (app.StatusCode, app.Titulo, app.Message),
+
+            SqlException { Number: ErroVitimaDeDeadlock } => (
+                StatusCodes.Status409Conflict,
+                "Operação concorrente",
+                "Outra operação alterou os mesmos dados ao mesmo tempo. Tente de novo."),
+
+            _ => (
+                StatusCodes.Status500InternalServerError,
+                "Erro interno",
+                "Ocorreu um erro inesperado. Tente de novo em instantes."),
+        };
+
+        if (status >= StatusCodes.Status500InternalServerError)
+        {
+            logger.LogError(excecao, "Erro não tratado em {Metodo} {Caminho}", contexto.Request.Method, contexto.Request.Path);
+        }
+        else
+        {
+            logger.LogInformation("Requisição recusada ({Status}): {Mensagem}", status, excecao.Message);
+        }
+
+        contexto.Response.StatusCode = status;
+
+        return await problemDetailsService.TryWriteAsync(new ProblemDetailsContext
+        {
+            HttpContext = contexto,
+            ProblemDetails = new ProblemDetails { Status = status, Title = titulo, Detail = detalhe },
+        });
+    }
+}
