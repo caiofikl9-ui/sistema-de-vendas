@@ -15,6 +15,7 @@ public sealed class GlobalExceptionHandler(
     IProblemDetailsService problemDetailsService) : IExceptionHandler
 {
     private const int ErroVitimaDeDeadlock = 1205;
+    private const int ErroEstouroAritmetico = 8115;
 
     public async ValueTask<bool> TryHandleAsync(HttpContext contexto, Exception excecao, CancellationToken ct)
     {
@@ -32,6 +33,12 @@ public sealed class GlobalExceptionHandler(
                 StatusCodes.Status409Conflict,
                 "Operação concorrente",
                 "Outra operação alterou os mesmos dados ao mesmo tempo. Tente de novo."),
+
+            // Só com valores extremos: o total do pedido passaria do que a coluna DECIMAL(18,2) guarda.
+            SqlException { Number: ErroEstouroAritmetico } => (
+                StatusCodes.Status422UnprocessableEntity,
+                "Valor acima do limite",
+                "O total do pedido passaria do valor máximo aceito. Reduza a quantidade ou o preço."),
 
             // Corpo grande demais, cabeçalho malformado e afins: o Kestrel já sabe o status certo.
             BadHttpRequestException ruim => (
