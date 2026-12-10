@@ -39,9 +39,19 @@ export function ItensDoPedido({ itens, rascunhos, aoMudarRascunho, aoSalvar, aoP
             // Salva quando o foco sai da linha inteira, não a cada campo:
             // ir da quantidade para o preço com Tab é uma edição só.
             function aoSairDaLinha(evento: FocusEvent<HTMLLIElement>) {
-              if (!evento.currentTarget.contains(evento.relatedTarget)) {
-                aoSalvar(item);
+              const destino = evento.relatedTarget;
+
+              if (evento.currentTarget.contains(destino)) {
+                return;
               }
+
+              // O foco foi para um diálogo (ex.: confirmar a remoção desta linha). A edição
+              // fica pendente: Cancelar devolve o foco à linha, Remover descarta o rascunho.
+              if (destino instanceof Element && destino.closest("dialog")) {
+                return;
+              }
+
+              aoSalvar(item);
             }
 
             function aoTeclar(evento: KeyboardEvent<HTMLInputElement>) {
