@@ -89,17 +89,25 @@ app.UseExceptionHandler();
 
 app.Use(async (contexto, proximo) =>
 {
-    var cabecalhos = contexto.Response.Headers;
-    cabecalhos.XContentTypeOptions = "nosniff";
-    cabecalhos.XFrameOptions = "DENY";
-    cabecalhos["Referrer-Policy"] = "no-referrer";
-
-    // As rotas da API só devolvem JSON: nada nelas precisa carregar script, imagem ou frame.
-    // A página do Swagger (só em desenvolvimento) fica de fora, porque usa script e estilo próprios.
-    if (contexto.Request.Path.StartsWithSegments("/api"))
+    // Aplicados no OnStarting, logo antes de a resposta sair. Gravados direto aqui, eles
+    // sumiriam nas respostas de erro: o tratamento de exceção limpa a resposta antes de
+    // escrever o ProblemDetails (404, 409, 422 e 500 saíam sem estes cabeçalhos).
+    contexto.Response.OnStarting(() =>
     {
-        cabecalhos.ContentSecurityPolicy = "default-src 'none'; frame-ancestors 'none'";
-    }
+        var cabecalhos = contexto.Response.Headers;
+        cabecalhos.XContentTypeOptions = "nosniff";
+        cabecalhos.XFrameOptions = "DENY";
+        cabecalhos["Referrer-Policy"] = "no-referrer";
+
+        // As rotas da API só devolvem JSON: nada nelas precisa carregar script, imagem ou frame.
+        // A página do Swagger (só em desenvolvimento) fica de fora, porque usa script e estilo próprios.
+        if (contexto.Request.Path.StartsWithSegments("/api"))
+        {
+            cabecalhos.ContentSecurityPolicy = "default-src 'none'; frame-ancestors 'none'";
+        }
+
+        return Task.CompletedTask;
+    });
 
     await proximo();
 });

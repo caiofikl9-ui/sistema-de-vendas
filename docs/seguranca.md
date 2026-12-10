@@ -67,7 +67,7 @@ Cadastrados um produto chamado `<img src=x onerror=alert(1)>` e um cliente chama
 | CORS com origem falsa, `null` e parecida (`localhost:3000.evil.example`) | Bloqueado |
 | Preflight pedindo o cabeçalho `Authorization` | Não liberado |
 | `PATCH`, `TRACE`, `HEAD`, `CONNECT` | 405 |
-| Cabeçalhos de segurança em resposta normal e em 404 | Presentes |
+| Cabeçalhos de segurança em 200, 400 e nas respostas de erro (404, 422) | Presentes. Nas de erro faltavam até a correção 6. |
 | Histórico do git | Sem segredo. Autor dos commits com e-mail `noreply` do GitHub. |
 
 ### Revisão de código independente
@@ -83,6 +83,7 @@ Além dos ataques pela API, uma revisão só de leitura do código foi feita por
 | 3 | Média | Corpo grande dava 500 | Corpo de 40 MB: o Kestrel recusava, mas o tratamento de erro transformava em 500 | Limite de 1 MB e o status do Kestrel (413) respeitado | Teste manual pela API |
 | 4 | Baixa | Nome validado antes do `Trim` e com caractere invisível aceito | `" a"` passava como 2 caracteres e gravava "a"; `"A\u0000B"` era gravado | Atributo `[Texto]`: mede sem os espaços das pontas e recusa controle e formatação | `Nome_curto_depois_do_trim_ou_com_caractere_invisivel_e_recusado` |
 | 5 | Baixa | Dinheiro arredondado calado e e-mail frouxo | `10.555` virava `10.56` sem aviso; `a@b` era aceito | Atributo `[Centavos]` recusa mais de 2 casas; e-mail com o mesmo formato da tela | `Preco_com_mais_de_duas_casas_e_recusado`, `Email_fora_do_formato_e_recusado` |
+| 6 | Baixa | Respostas de erro sem os cabeçalhos de segurança | 404, 409, 422 e 500 saíam sem `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy` e CSP: o tratamento de exceção limpa a resposta antes de escrever o erro | Cabeçalhos aplicados no `OnStarting`, logo antes de a resposta sair | Teste manual com `curl` em 200, 404 e 422 |
 
 Ajustes menores feitos junto:
 
@@ -132,8 +133,9 @@ cd backend && dotnet test
 dotnet list backend/Loja.sln package --vulnerable --include-transitive
 cd frontend && npm audit
 
-# Cabeçalhos da API (com ela rodando)
+# Cabeçalhos da API (com ela rodando), numa resposta normal e numa de erro
 curl -sI http://localhost:5080/api/produtos
+curl -s -D - -o /dev/null http://localhost:5080/api/pedidos/999999
 
 # CORS com origem falsa: a resposta não pode ter Access-Control-Allow-Origin
 curl -s -D - -o /dev/null http://localhost:5080/api/produtos -H "Origin: http://evil.example"
